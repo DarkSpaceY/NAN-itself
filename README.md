@@ -143,11 +143,13 @@ first two.
   stay read-only while the runtime surface grows.
 - **Continuously autonomous — the agent runs continuously, keeps
   state, memory and runtime capability over time, and explores
-  strategies for itself.** The loop already takes turns on an
-  interval, continues after a turn that called verbs, runs spawned
-  children in parallel, and pauses / resumes on request. The stage
-  still needs persistence — state, memory and runtime capability
-  that outlive a process — and long-horizon exploration the agent
+  strategies for itself.** The loop takes turns on an interval,
+  continues after a turn that called verbs, runs spawned children
+  in parallel, and pauses / resumes on request. Persistence is in
+  place: per-agent snapshots are restored at boot, SEGV keeps a
+  durable archive of completed turns, and the services under
+  `workspace/services/` are relaunched by `workspace/autostart.sh`.
+  What the stage still needs is long-horizon exploration the agent
   directs itself.
 - **Self-evolving — the agent iterates on its own runtime through
   comparative experiments and numeric observation.** It runs trials,
