@@ -1,0 +1,24 @@
+# Template for the 'search' MCP server's SearXNG settings.
+# Copy it to searxng-settings.yaml and edit the copy; the copy is
+# git-ignored so machine-local proxies stay out of the repository.
+#
+#   cp searxng-settings.example.yaml searxng-settings.yaml
+#
+# Injected via SEARXNG_CLI_SETTINGS on every searxng-cli invocation.
+# Only keys that differ from the embedded SearXNG defaults are listed
+# here (use_default_settings merge).
+use_default_settings: true
+
+outgoing:
+  # Upstream engines may be unreachable without a proxy; uncomment
+  # this block and point it at a local proxy. Without one, blocked
+  # engines fail after request_timeout.
+  request_timeout: 10.0
+  max_request_timeout: 20.0
+  # proxies:
+  #   all://:
+  #     - http://127.0.0.1:33210
+
+valkey:
+  # One process per search: the in-memory cache is enough.
+  url: false

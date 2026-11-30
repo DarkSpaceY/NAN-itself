@@ -61,13 +61,23 @@ async def web_search(
     engine/score), `elapsed_sec` and `result_count`. The per-engine
     `engine_stats` table is included only when `diagnostics` is true.
 
+    Sources:
+        general (default), it, science, repos, q&a, packages,
+        images, news. An engine must belong to the chosen category,
+        or it returns nothing.
+        - science: arxiv, crossref, openalex, pubmed
+        - repos: github (repository names/descriptions, not code),
+          gitlab, huggingface
+        - q&a: stackoverflow
+        - packages: npm
+        - general: "google cse" gives the best coverage here
+
     Args:
         query: search query text.
-        engines: comma-separated engine whitelist,
-            e.g. "bing,duckduckgo". Omit for the curated
-            per-category default engines.
-        category: search category, e.g. general/it/science/
-            images/news. Defaults to general.
+        engines: comma-separated engine whitelist, e.g.
+            "google cse,arxiv,github". Omit for the category defaults.
+        category: general/it/science/repos/q&a/packages/images/news.
+            Defaults to general.
         language: result language, e.g. "all"/"en"/"zh-CN".
         safesearch: safe-search level: 0 off, 1 moderate, 2 strict.
         time_range: optional recency filter: day/week/month/year.
@@ -108,8 +118,17 @@ async def web_search(
 
     settings = os.environ.get("SEARXNG_CLI_SETTINGS")
 
-    if settings and os.path.isfile(settings):
+    # Fall back to the committed template when the machine-local file
+    # is absent; drop the variable when neither exists.
+    if settings and not os.path.isfile(settings):
+        example = f"{settings[:-5]}.example.yaml" if settings.endswith(".yaml") else ""
+
+        settings = example if example and os.path.isfile(example) else None
+
+    if settings:
         env["SEARXNG_CLI_SETTINGS"] = settings
+    else:
+        env.pop("SEARXNG_CLI_SETTINGS", None)
 
     process = await asyncio.create_subprocess_exec(
         *argv,

@@ -26,6 +26,9 @@ wheels/
 config/nan.yaml
 # Same for the attach service: its own endpoints and keys live in the copy.
 workspace/services/attach/config.yaml
+# Same for the search MCP server: the live file may carry a machine-local
+# proxy; searxng-settings.example.yaml is the committed template.
+workspace/services/mcp/servers/search/searxng-settings.yaml
 
 # Runtime directories (gitignored)
 # The agent's home: caches, configs and dotfiles, all regenerable
