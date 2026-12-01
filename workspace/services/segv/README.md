@@ -2,7 +2,7 @@
 
 > This document only covers the `workspace/services/segv` service, not the overall architecture or usage of NAN core.
 
-SEGV is a standalone memory service that listens only on loopback. It observes every completed turn of the NAN agent, splits the raw text into fact chunks and indexes them; at retrieval time the agent pulls history with a single `segv search` tool (grep / lexical / vector / hybrid, cross-encoder reranking on request). Push is deliberately minimal: when the context is cleared and an epoch opens, SEGV injects only a guide, the last three archived turns, a pointer to the newest turn, and an index-health line; every later turn of the same epoch gets an empty string. The service itself does not take part in the conversation and does not call the agent's main model; it works only through two mount points of the InjectionHub:
+SEGV is a standalone memory service that listens only on loopback. It observes every completed turn of the NAN agent, splits the raw text into fact chunks and indexes them; at retrieval time the agent pulls history with a single `segv search` tool (grep / lexical / vector / hybrid, cross-encoder reranking on request). Push is deliberately minimal: when the context is cleared and an epoch opens, SEGV injects only a guide, the last three archived turns (each with the messages it received, from the user, a parent agent or a subagent), and a status line carrying the newest seq and index health; every later turn of the same epoch gets an empty string. The service itself does not take part in the conversation and does not call the agent's main model; it works only through two mount points of the InjectionHub:
 
 - `segv-archive`: receives completed turns (`POST /turn`), persists before acknowledging;
 - `segv`: injects the epoch opening (`POST /inject`, 8-second budget, degrades to empty text on failure).
@@ -174,7 +174,7 @@ sequenceDiagram
     alt first turn of a new epoch
         S->>S: compare and bump the epoch marker
         S->>S: read last 3 L0 turns and the index lag
-        S-->>H: guide + recent + pointer + status
+        S-->>H: guide + recent + status
     else same epoch
         S-->>H: empty text
     end
@@ -196,14 +196,13 @@ L0 is the only layer that needs backup; fact and cache are rebuilt on the next s
 
 ## Epoch Opening and Retrieval
 
-An epoch opens when the core clears its history (`epoch` increments, `origin=context_cleared`). Injection is exactly four blocks, roughly 1.5–2 KB:
+An epoch opens when the core clears its history (`epoch` increments, `origin=context_cleared`). Injection is exactly three blocks, roughly 1.3–1.8 KB:
 
 | Block | Content |
 |---|---|
 | `<segv-guide>` | what was lost, where the task actually lives (AGENT.md, notes, the earliest turns), and how to pull with `segv search` / `segv turns` / `segv turn` |
-| `<segv-recent>` | the last 3 archived turns, one line each: `[seq] time origin | think | tool`, capped at 300 characters per turn |
-| `<segv-pointer>` | the newest archived seq, so the model can read one turn or search below it |
-| `<segv-status>` | `index="ok" / "warming"`, `lag_turns`, `latest_seq` |
+| `<segv-recent>` | the last 3 archived turns, one line each: `[seq] time origin \| inbox \| think \| tool`, capped at 300 characters per turn; `inbox` is everything the turn received, from the user, a parent agent or a subagent |
+| `<segv-status>` | `index="ok" / "warming"`, `lag_turns`, and `latest_seq` (the newest archived turn, also the pointer) |
 
 Every later turn of the same epoch returns an empty string: after the opening, memory is pulled, not pushed. There is no snapshot, no compression, no recall push, and no delivered-ref ledger. Task goals and hard constraints are not injected at all; they live in AGENT.md, notes/, and the earliest archived turns, which the guide points at.
 
@@ -266,7 +265,7 @@ The three models resident together take about **5.4 GB** (macOS unified memory, 
 ## Known Boundaries
 
 - **The index trails L0**: cue extraction dominates ingest cost, so search may not cover the newest turns. `<segv-status>` declares the gap, and search falls back to grep when the index is behind.
-- **No retrieval at injection**: the epoch opening is three raw turns and a pointer; anything older must be pulled with `segv search`, and the model writes the query itself.
+- **No retrieval at injection**: the epoch opening is three raw turns, each with the messages it received, plus a status line carrying the newest seq; anything older must be pulled with `segv search`, and the model writes the query itself.
 - **L0 evicts the oldest history at 20 GiB**: evicted turns no longer participate in fact rebuilds; when long-term retention is needed, expand capacity or back up first.
 - **Loopback only, no authentication**: the panel enables CORS so it can run in a sandbox iframe, so other local web pages can in theory read the service API; do not expose the port to untrusted networks.
 - **Single node**: RocksDB, HNSW, and BM25 are all local files with no distributed replicas.

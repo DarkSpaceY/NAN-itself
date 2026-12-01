@@ -2,8 +2,8 @@
 
 The cache no longer compresses or pushes memory. It remembers which epoch
 it has opened for each agent and, on that first turn, emits the last few
-raw turns plus a pointer and a health line. Everything older is pulled on
-demand with `segv search`.
+raw turns plus a health line. Everything older is pulled on demand with
+`segv search`.
 """
 
 from __future__ import annotations

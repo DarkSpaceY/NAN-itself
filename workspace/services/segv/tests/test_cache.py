@@ -52,6 +52,7 @@ def _turn(
     think: str = "",
     tool: str = "",
     user: str = "",
+    inbox: list[dict] | None = None,
 ) -> None:
     messages: list[dict] = [{"role": "user", "content": user or "hello"}]
 
@@ -86,7 +87,12 @@ def _turn(
         origin=origin,
         llm_started_at=ts,
         llm_ended_at=ts + 1.0,
-        raw={"reply": ""},
+        raw={
+            "reply": "",
+            "inbox": inbox
+            if inbox is not None
+            else [{"kind": "user", "source": "user", "text": user or "hello"}],
+        },
     )
 
     assert l0.append(record)
@@ -109,7 +115,7 @@ def _recent_lines(text: str) -> list[str]:
 # ----------------------------------------------------------------------
 
 
-def test_first_turn_of_an_epoch_opens_with_recent_and_pointer(tmp_path: Path) -> None:
+def test_first_turn_of_an_epoch_opens_with_recent_and_status(tmp_path: Path) -> None:
     l0, fact, cache = _setup(tmp_path)
 
     for index in range(5):
@@ -124,12 +130,46 @@ def test_first_turn_of_an_epoch_opens_with_recent_and_pointer(tmp_path: Path) ->
 
     assert len(lines) == 3
     assert [line.split("]")[0] for line in lines] == ["[2", "[3", "[4"]
+    assert "inbox: hello" in lines[-1]
     assert "think: step 4" in lines[-1]
     assert "out 4" in lines[-1]
 
-    assert "<segv-pointer>latest archived turn is seq 4" in text
+    # The pointer is folded into the status line.
+    assert "<segv-pointer>" not in text
     # Nothing was ingested into fact, so all five turns are still pending.
     assert '<segv-status index="warming" lag_turns="5" latest_seq="4"/>' in text
+
+    _close(cache, fact, l0)
+
+
+def test_recent_line_carries_the_user_message(tmp_path: Path) -> None:
+    l0, fact, cache = _setup(tmp_path)
+
+    _turn(l0, 1000.0, user="make the tests pass")
+
+    lines = _recent_lines(cache.inject("root", 0))
+
+    assert "inbox: make the tests pass" in lines[0]
+
+    _close(cache, fact, l0)
+
+
+def test_recent_line_carries_parent_and_subagent_messages(tmp_path: Path) -> None:
+    l0, fact, cache = _setup(tmp_path)
+
+    _turn(
+        l0,
+        1000.0,
+        inbox=[
+            {"kind": "user", "source": "user", "text": "run the suite"},
+            {"kind": "parentagent", "source": "root", "text": "split the work"},
+            {"kind": "subagent", "source": "child-1", "text": "tests pass", "event": "finish"},
+        ],
+    )
+
+    lines = _recent_lines(cache.inject("root", 0))
+
+    assert "inbox: run the suite / split the work / tests pass" in lines[0]
 
     _close(cache, fact, l0)
 
@@ -177,13 +217,14 @@ def test_new_epoch_reopens(tmp_path: Path) -> None:
 def test_each_recent_line_respects_the_budget(tmp_path: Path) -> None:
     l0, fact, cache = _setup(tmp_path, recent_chars=80)
 
-    _turn(l0, 1000.0, think="x" * 400, tool="exit code: 0\n" + "y" * 400)
+    _turn(l0, 1000.0, user="u" * 400, think="x" * 400, tool="exit code: 0\n" + "y" * 400)
 
     text = cache.inject("root", 0)
     lines = _recent_lines(text)
 
     assert len(lines) == 1
     assert len(lines[0]) <= 80
+    assert "inbox:" in lines[0]
     assert lines[0].endswith("…")
 
     _close(cache, fact, l0)

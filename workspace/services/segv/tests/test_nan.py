@@ -134,8 +134,8 @@ def test_inject_endpoint_returns_the_epoch_opening(config) -> None:
         assert "segv search" in text
         # Nothing archived yet, so there is nothing to index: the index counts as ok.
         assert '<segv-status index="ok" lag_turns="0" latest_seq="-1"/>' in text
-        # No archived turn yet: nothing to point at.
-        assert "latest archived turn is seq" not in text
+        # No archived turn yet: no recent block and no pointer (it rides status).
+        assert "<segv-pointer>" not in text
         assert "<segv-recent>\n" not in text
 
         # The same epoch opens once.

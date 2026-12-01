@@ -1,8 +1,8 @@
 """What an epoch opens with, and nothing else.
 
-The first turn of an epoch gets the last few raw turns, a pointer and a
-health line. Every later turn of the same epoch gets an empty string:
-continuous memory is pulled with `segv search`, not pushed. The plugin is
+The first turn of an epoch gets the last few raw turns and a health line.
+Every later turn of the same epoch gets an empty string: continuous
+memory is pulled with `segv search`, not pushed. The plugin is
 deliberately stateless apart from the per-agent epoch marker, so it can
 never serve a stale summary.
 """
@@ -42,14 +42,33 @@ def _one_line(text: Any) -> str:
     return " ".join(str(text or "").split())
 
 
+def _inbox_text(record: dict[str, Any]) -> str:
+    """Every inbound item of the turn, flattened: user, parent or subagent."""
+    raw = record.get("raw")
+
+    inbox = raw.get("inbox") if isinstance(raw, dict) else None
+
+    if not isinstance(inbox, list):
+        return ""
+
+    texts = [
+        str(item.get("text") or "")
+        for item in inbox
+        if isinstance(item, dict) and str(item.get("text") or "").strip()
+    ]
+
+    return _one_line(" / ".join(texts))
+
+
 def _turn_line(record: dict[str, Any], budget: int) -> str:
-    """One archived turn as a single bounded line: seq, time, intent, result."""
+    """One archived turn as a bounded line: seq, time, input, intent, result."""
     meta = record.get("meta") or {}
 
     head = (
-        f"[{record.get('seq')}] {_clock(record.get('started_at'))} "
-        f"{meta.get('origin') or 'normal'}"
+        f"[{record.get('seq')}] {_clock(record.get('started_at'))} {meta.get('origin') or 'normal'}"
     )
+
+    inbox_text = _inbox_text(record)
 
     think = ""
     tool = ""
@@ -78,7 +97,13 @@ def _turn_line(record: dict[str, Any], budget: int) -> str:
             if text and text != EMPTY_TOOL:
                 tool = text
 
-    parts = [part for part in (f"think: {think}" if think else "", f"tool: {tool}" if tool else "") if part]
+    parts = [
+        f"inbox: {inbox_text}" if inbox_text else "",
+        f"think: {think}" if think else "",
+        f"tool: {tool}" if tool else "",
+    ]
+
+    parts = [part for part in parts if part]
 
     line = f"{head} | {' | '.join(parts)}" if parts else head
 
@@ -105,11 +130,7 @@ class CacheLayer:
 
         self.enabled = bool(config.enabled)
 
-        self.store = (
-            store or CacheStore(Path(l0.path) / config.data_dir)
-            if self.enabled
-            else None
-        )
+        self.store = store or CacheStore(Path(l0.path) / config.data_dir) if self.enabled else None
         self._owns_store = store is None
         self._lock = threading.RLock()
 
@@ -177,19 +198,9 @@ class CacheLayer:
         recent = page.get("turns") or []
 
         if recent:
-            lines = [
-                _turn_line(record, self.config.recent_chars)
-                for record in reversed(recent)
-            ]
+            lines = [_turn_line(record, self.config.recent_chars) for record in reversed(recent)]
 
             blocks.append("<segv-recent>\n" + "\n".join(lines) + "\n</segv-recent>")
-
-        if latest >= 0:
-            blocks.append(
-                f"<segv-pointer>latest archived turn is seq {latest}; "
-                'search older history with segv search "text", or read one '
-                "turn with segv turn <seq>.</segv-pointer>"
-            )
 
         indexed = self._indexed_seq(agent_id)
 
@@ -234,10 +245,7 @@ class CacheLayer:
             "latest_seq": latest,
             "indexed_seq": indexed,
             "lag_turns": lag,
-            "recent": [
-                _turn_line(record, self.config.recent_chars)
-                for record in reversed(recent)
-            ],
+            "recent": [_turn_line(record, self.config.recent_chars) for record in reversed(recent)],
             "path": str(self.store.path),
         }
 
