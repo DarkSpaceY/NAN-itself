@@ -49,11 +49,12 @@ nan-service-kit = { path = "../../../lib/nan-service-kit", editable = true }
 - `read_config(YourConfig, HERE / "config.yaml")` — subclass
   `ServiceConfig` for your keys. The kit fills `service_id` (the
   directory name), `hub_url` (from `NAN_INJECTION_PORT`), `gateway_url`,
-  `mode` and `timeout`, and binds `config.home` / `config.logs_dir` to
+  `mode`, `managed` and `timeout`, and binds `config.home` / `config.logs_dir` to
   the directory the config was read from. Keep state in directories you
   name under `home`; the kit only owns `logs/`, which is disposable.
 - `async with HubLink(config):` in the lifespan — register, heartbeat,
-  re-register if the hub restarted, panel keepalive, unregister.
+  re-register if the hub restarted, panel keepalive, exit when the hub
+  says it is closing, unregister.
 - `setup_logging(config)` — `logs/<service_id>.log`, rotated.
   Everything before it goes to `logs/<name>.boot.log` (the launcher's
   capture), never to the same file.
@@ -70,20 +71,26 @@ nan-service-kit = { path = "../../../lib/nan-service-kit", editable = true }
 
    ```json
    POST /register  {"service_id": "<name>", "endpoint": "http://127.0.0.1:<port>/turn",
-                    "mode": "inject", "timeout": <optional, seconds>}
+                    "mode": "inject", "timeout": <optional, seconds>,
+                    "managed": <optional, true>}
    ```
 
    `mode` is `inject` (default) or `archive` (see step 3). An `inject`
    service may also declare `timeout` — its read budget for one
    delivery, `0.1`–`600` s, defaulting to `injection.timeout` (2 s).
    It is a ceiling on that turn's delay, not free grace; `archive`
-   may not declare it.
+   may not declare it. `managed: true` (the kit's default) is consent
+   to be stopped by the core: autostart already signals your process
+   group, and this covers a service the core never spawned — one that
+   registered after boot. Omit it to stay up across a core restart.
 
 2. Heartbeat `POST /heartbeat {"service_id": "<name>"}` more often
    than every 15 s. After `injection.heartbeat_ttl` (15 s) a stale
    service stops receiving turns; the entry itself is not deleted.
    A dead heartbeat simply means the next turn runs without you —
-   never blocks anything.
+   never blocks anything. While the core closes, a managed service is
+   answered `{"status": "ok", "shutdown": true}`: exit gracefully and
+   unregister; the hub waits a few seconds for that.
 3. Serve the shape your `mode` asks for. An `inject` service
    receives the fresh turn — a flat JSON object — before every
    prompt assembly and answers within its read budget (2 s by

@@ -9,13 +9,22 @@ is reachable, which the heartbeat retries.
 Registration is what the hub needs to route turns; a heartbeat only
 refreshes the TTL. A hub that restarted -- or started after the
 service -- has forgotten the id, and says so: that reply re-registers.
+
+A managed service (the default) also agrees to be stopped by the hub.
+The hub answers a heartbeat with ``"shutdown": true`` while it is
+closing; the match is on the reply to a post this process started, so
+no new route or secret is needed. The process then stops itself the
+same way a terminal Ctrl-C would.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import os
+import signal
 import time
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -38,6 +47,7 @@ class HubLink:
         config: ServiceConfig,
         *,
         transport: httpx.AsyncBaseTransport | None = None,
+        on_shutdown: Callable[[], None] | None = None,
     ) -> None:
         self.config = config
 
@@ -52,6 +62,12 @@ class HubLink:
         self._task: asyncio.Task[None] | None = None
 
         self._surface_at = 0.0
+
+        # Tests substitute the callback; a real service stops its own
+        # process, which its ASGI server turns into a graceful exit.
+        self._on_shutdown: Callable[[], None] = on_shutdown or _stop_process
+
+        self._shutdown_requested = False
 
     # ------------------------------------------------------------------
     # Posts
@@ -101,6 +117,11 @@ class HubLink:
         if self.config.mode == "inject" and self.config.timeout is not None:
             body["timeout"] = self.config.timeout
 
+        # Omitted when false: a hub treats a missing field as unmanaged,
+        # so services that predate this keep their old behaviour.
+        if self.config.managed:
+            body["managed"] = True
+
         reply = await self._post(f"{self.config.hub_url}/register", body)
 
         if reply is not None and reply.get("status") == "rejected":
@@ -149,10 +170,22 @@ class HubLink:
         """
         One liveness step: heartbeat, register again when the hub has
         forgotten this id, and repost the panel when its TTL is due.
+
+        A shutdown flag in the reply is the hub closing: stop this
+        process instead of continuing the step.
         """
         reply = await self._post(
             f"{self.config.hub_url}/heartbeat", {"service_id": self.config.service_id}
         )
+
+        if reply is not None and reply.get("shutdown"):
+            logger.info("hub is closing, stopping {}", self.config.service_id)
+
+            self._shutdown_requested = True
+
+            self._on_shutdown()
+
+            return
 
         if reply is not None and reply.get("status") == "unknown":
             logger.info("hub lost {}, registering again", self.config.service_id)
@@ -165,8 +198,11 @@ class HubLink:
             await self.announce()
 
     async def _beat(self) -> None:
-        while True:
+        while not self._shutdown_requested:
             await self.beat()
+
+            if self._shutdown_requested:
+                return
 
             await asyncio.sleep(HEARTBEAT_EVERY)
 
@@ -197,3 +233,12 @@ class HubLink:
         await self.unregister()
 
         await self._http.aclose()
+
+
+def _stop_process() -> None:
+    """
+    Ask this process to exit. A service runs under uvicorn, whose
+    SIGTERM handler is the graceful stop: in-flight requests finish,
+    lifespan shutdown runs, and the link unregisters on the way out.
+    """
+    os.kill(os.getpid(), signal.SIGTERM)

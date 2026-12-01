@@ -16,6 +16,14 @@ Failures of injection are recorded in the Turn, which is a
 complete runtime log.
 
 The hub routes turns to endpoints and labels what came back.
+
+A service that registered as managed is stopped the same way it is
+kept alive: through its own heartbeat. Once the hub begins closing,
+the reply to a managed service carries shutdown, and the service
+stops itself. Registration never means possession -- the core cannot
+signal a process it did not spawn -- so the agreement is in the
+service's hands, and the hub only ever answers a post the service
+started.
 """
 
 from __future__ import annotations
@@ -36,6 +44,11 @@ from nan.utils.loopback import entry_allowed, is_loopback_url
 from .client import InjectionClient
 from .types import ServiceEntry, ServiceMode
 
+# How long stop() waits for managed services to unregister: a service
+# learns of the shutdown on its next heartbeat (every 5s in the kit),
+# plus a moment to finish its own graceful exit.
+MANAGED_DRAIN_SECONDS = 6.0
+
 
 class InjectionHub:
     """
@@ -55,6 +68,10 @@ class InjectionHub:
         self._client = InjectionClient(settings)
         self._server: uvicorn.Server | None = None
         self._server_task: asyncio.Task[None] | None = None
+
+        # Set by begin_shutdown(); afterwards every managed heartbeat
+        # is answered with shutdown.
+        self._closing = False
 
     # ------------------------------------------------------------------
     # Endpoint / policy
@@ -129,6 +146,7 @@ class InjectionHub:
                 mode=mode,
                 last_seen=time.time(),
                 timeout=timeout,
+                managed=body.get("managed") is True,
             )
 
             logger.info("{} service registered: {} -> {}", mode, service_id, endpoint)
@@ -136,7 +154,7 @@ class InjectionHub:
             return {"status": "registered"}
 
         @app.post("/heartbeat")
-        async def heartbeat(body: dict[str, Any]) -> dict[str, str]:
+        async def heartbeat(body: dict[str, Any]) -> dict[str, Any]:
             service_id = str(body.get("service_id") or "")
 
             entry = self._services.get(service_id)
@@ -145,6 +163,9 @@ class InjectionHub:
                 return {"status": "unknown"}
 
             entry.last_seen = time.time()
+
+            if self._closing and entry.managed:
+                return {"status": "ok", "shutdown": True}
 
             return {"status": "ok"}
 
@@ -212,7 +233,45 @@ class InjectionHub:
 
         raise RuntimeError("injection registry did not start within 3s")
 
+    def begin_shutdown(self) -> None:
+        """
+        Announce closing before anything is torn down: from now on a
+        managed service's heartbeat is answered with shutdown, so it
+        stops itself and unregisters. Idempotent, because the core may
+        reach it from more than one shutdown path.
+        """
+        if self._closing:
+            return
+
+        self._closing = True
+
+        logger.info("Injection hub closing; managed services are told to stop")
+
+    async def _drain_managed(self) -> None:
+        """
+        Wait for managed services to unregister once they have been
+        told to stop. Services the core spawned are also signalled
+        with their process group, so this only has to cover the ones
+        the core never owned -- and one that overstays is left alone
+        rather than held against the shutdown.
+        """
+        deadline = time.monotonic() + MANAGED_DRAIN_SECONDS
+
+        while time.monotonic() < deadline:
+            if not any(e.managed for e in self._services.values()):
+                return
+
+            await asyncio.sleep(0.1)
+
+        remaining = [e.service_id for e in self._services.values() if e.managed]
+
+        logger.warning("Managed services still registered at exit: {}", ", ".join(remaining))
+
     async def stop(self) -> None:
+        self.begin_shutdown()
+
+        await self._drain_managed()
+
         if self._server is not None:
             self._server.should_exit = True
 

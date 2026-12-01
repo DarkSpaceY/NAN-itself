@@ -42,7 +42,8 @@ class StubHub:
         self.deletes: list[str] = []
 
         # What the hub answers a heartbeat; "unknown" means it forgot
-        # this service, as after a restart.
+        # this service, as after a restart, and "shutdown" means the
+        # hub is closing and wants a managed service to stop.
         self.heartbeat = "ok"
 
     def transport(self) -> httpx.MockTransport:
@@ -64,6 +65,9 @@ class StubHub:
         self.posts.append((path, body))
 
         if path == "/heartbeat":
+            if self.heartbeat == "shutdown":
+                return httpx.Response(200, json={"status": "ok", "shutdown": True})
+
             return httpx.Response(200, json={"status": self.heartbeat})
 
         return httpx.Response(200, json={"status": "registered"})
@@ -89,6 +93,9 @@ def assert_registered(stub: StubHub, config: ServiceConfig) -> None:
 
     if config.mode == "inject" and config.timeout is not None:
         expected["timeout"] = config.timeout
+
+    if config.managed:
+        expected["managed"] = True
 
     assert body == expected
 

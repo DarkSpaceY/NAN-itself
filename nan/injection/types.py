@@ -17,3 +17,7 @@ class ServiceEntry:
     # Read budget for one delivery, in seconds. None means the
     # global injection.timeout; only inject services may declare it.
     timeout: float | None = None
+    # The service agreed to be stopped by the core: while the hub is
+    # closing, its heartbeat reply carries shutdown. Absent means no,
+    # which is what a service that predates the field gets.
+    managed: bool = False

@@ -12,12 +12,12 @@ sequenceDiagram
     participant H as Injection hub
     participant A as Agent turn
 
-    S->>H: POST /register {service_id, endpoint, mode, timeout?}
+    S->>H: POST /register {service_id, endpoint, mode, timeout?, managed?}
     H-->>S: {"status": "registered"}
 
     loop every few seconds (well under heartbeat_ttl)
         S->>H: POST /heartbeat {service_id}
-        H-->>H: {"status": "ok"}
+        H-->>S: {"status": "ok"}<br/>or {"status": "ok", "shutdown": true} while the core is closing
     end
 
     A->>H: inject(turn)
@@ -69,6 +69,13 @@ sequenceDiagram
    value is a ceiling on that turn's delay, not a grace you get for
    free. `archive` services may not declare a timeout.
 
+   `managed: true` -- which the kit sends by default -- is your
+   consent to be stopped by the core. A service started by the core's
+   autostart is also signalled with its process group; a service that
+   registered after boot has no such parent, so the heartbeat reply
+   below is how it learns the core is closing. Omit the field (or set
+   it to `false`) to stay up across a core restart.
+
 2. **Heartbeat** -- POST periodically (keep the interval well
    under `injection.heartbeat_ttl`, default 15 s):
 
@@ -79,6 +86,14 @@ sequenceDiagram
    entry is evicted at the hub's next delivery pass (`inject` or
    `archive`). A later heartbeat answers `{"status": "unknown"}`,
    and you register again -- the kit does this for you.
+
+   While the core is shutting down, a managed service's heartbeat is
+   answered `{"status": "ok", "shutdown": true}`. Treat it as the
+   signal to exit gracefully: stop taking work, close what you own,
+   and `POST /unregister` on the way out. The hub waits a few seconds
+   for managed services to disappear before it stops listening. The
+   kit's `HubLink` does this by raising `SIGTERM` for its own process,
+   which an ASGI server turns into an ordinary graceful stop.
 
 3. **Serve turns** -- an `inject` service receives the fresh turn
    before every prompt assembly, concurrently across all live
@@ -299,15 +314,16 @@ What it owns, so you do not write it again:
   Defaults are filled by the kit: `service_id` from the directory
   name, `hub_url` from `NAN_INJECTION_PORT` (the core exports its port
   to autostart; a service launched by hand sets it or `hub_url` in the
-  file), `gateway_url` 8765, `mode` `inject`, and `timeout` (the
-  optional inject read budget; absent means the global default). The
+  file), `gateway_url` 8765, `mode` `inject`, `managed` on, and `timeout`
+  (the optional inject read budget; absent means the global default). The
   file wins wherever it says something. `config.home` and `config.logs_dir` are bound to
   the directory the config was read from: logs go under `logs/`, and
   state is whatever you name under `home`.
 - **Lifecycle** -- `async with HubLink(config):` registers, heartbeats
   every 5 s, re-registers when the hub answers `{"status": "unknown"}`
   (it forgot you after a restart), re-posts your panel when
-  `config.surface` is set, and unregisters on exit. Every post is
+  `config.surface` is set, stops the process when the reply carries
+  `"shutdown": true`, and unregisters on exit. Every post is
   best effort: an absent hub costs only a warning line.
 - **Logging** -- `setup_logging(config)` sends loguru to
   `logs/<service_id>.log` (10 MB, 3 kept). The boot scripts capture

@@ -96,6 +96,7 @@ def test_link_registers_announces_and_unregisters(tmp_path):
             "service_id": "weather",
             "endpoint": "http://127.0.0.1:9001/turn",
             "mode": "inject",
+            "managed": True,
         },
     )
 
@@ -163,6 +164,46 @@ def test_a_forgotten_service_registers_again(tmp_path):
     asyncio.run(run())
 
     assert len(stub.bodies("/register")) == 1
+
+
+def test_a_managed_service_stops_when_the_hub_says_so(tmp_path):
+    config = read_config(ServiceConfig, _write(tmp_path, "weather", "port: 9001\n"))
+
+    stub = StubHub()
+
+    stub.heartbeat = "shutdown"
+
+    stopped: list[bool] = []
+
+    async def run() -> None:
+        link = HubLink(config, transport=stub.transport(), on_shutdown=lambda: stopped.append(True))
+
+        await link.beat()
+
+        await link.stop()
+
+    asyncio.run(run())
+
+    assert stopped == [True]
+
+    assert config.managed is True
+
+
+def test_an_unmanaged_service_never_sends_the_flag(tmp_path):
+    config = read_config(ServiceConfig, _write(tmp_path, "weather", "port: 9001\nmanaged: false\n"))
+
+    stub = StubHub()
+
+    async def run() -> None:
+        link = HubLink(config, transport=stub.transport())
+
+        await link.register()
+
+        await link.stop()
+
+    asyncio.run(run())
+
+    assert "managed" not in stub.bodies("/register")[0]
 
 
 def test_logging_lands_under_logs(tmp_path):

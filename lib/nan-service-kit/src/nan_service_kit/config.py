@@ -59,6 +59,10 @@ class ServiceConfig(BaseModel):
     host: str = "127.0.0.1"
     port: int
     mode: Mode = "inject"
+    # Consent to be stopped by the core: the hub may ask this service to
+    # exit through a heartbeat reply. Services launched by autostart are
+    # also killed with their process group; both paths are graceful.
+    managed: bool = True
     # The path the hub posts to. A process that registers twice (an
     # injector and an archiver) keeps them apart here.
     path: str = "turn"

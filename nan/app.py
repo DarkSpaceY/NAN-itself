@@ -234,6 +234,10 @@ class Core:
 
         await self._stop_window()
         await self._await_root_task()
+        # Before the services are stopped: managed ones learn of the
+        # shutdown on their next heartbeat, so the wait for it overlaps
+        # with the autostart teardown below.
+        self._begin_hub_shutdown()
         await self._stop_autostart()
         await self._close_gateway()
         await self._stop_hub()
@@ -314,6 +318,16 @@ class Core:
 
             except Exception:
                 logger.exception("Gateway task failed during shutdown")
+
+    def _begin_hub_shutdown(self) -> None:
+        if self._hub is None:
+            return
+
+        try:
+            self._hub.begin_shutdown()
+
+        except Exception:
+            logger.exception("Hub shutdown notice failed")
 
     async def _stop_hub(self) -> None:
         if self._hub is None:
