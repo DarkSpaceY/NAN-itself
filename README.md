@@ -84,10 +84,6 @@ and hold conversations across turns. Closing the window stops the core.
 
 ## How it works
 
-<p align="center">
-  <img src="docs/assets/architecture.png" alt="NAN-itself architecture: one agent core, spawned subagents, injection services, gateway and sandboxed shell" width="840">
-</p>
-
 - **One agent = one asyncio task.** A turn starts on inbox
   input, on the configured interval, or again after a turn that
   called verbs; messages queue at turn boundaries.
