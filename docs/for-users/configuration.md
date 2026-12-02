@@ -39,7 +39,7 @@ Example -- a local 27B model behind llama.cpp:
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `autonomous_interval` | `0.0` | `>0`: each agent starts a spontaneous turn every N seconds, while inbox input or a verb result still opens one immediately (the cadence then restarts); `<=0`: event-driven -- a turn starts on inbox input, and a turn that called verbs runs again so the model can read the results |
-| `prompt_token_limit` | `262144` | Prompt-size cap in tokens (256K), as reported by the provider for the previous call (system prompt, verb definitions, history and observation). Above it, the whole history is cleared and a new context epoch starts. Keep it below the model's window: the next prompt also carries that turn's reply and verb results |
+| `prompt_token_limit` | `204800` | Prompt-size cap in tokens (200K), as reported by the provider for the previous call (system prompt, verb definitions, history and observation). Above it, the whole history is cleared and a new context epoch starts. Keep it below the model's window: the next prompt also carries that turn's reply and verb results |
 | `shell_timeout` | `30.0` | `shell` inline wait; on expiry the command keeps running as a background job. The model cannot change it |
 | `shell_output_limit` | `20000` | `shell` verb output truncation size (head + tail kept, middle elided) |
 | `job_log_limit` | `8388608` | Per-job log cap in bytes; past it the log stops growing (a truncation marker is appended) while the pty keeps draining |
