@@ -8,7 +8,7 @@ import httpx
 import openai
 import pytest
 
-from nan.llm import Message, ThinkingBlock
+from nan.llm import Message, ThinkingBlock, Usage
 from nan.llm.provider import LLMProvider
 from nan.llm.types import LLMRequest, TransientModelError
 
@@ -137,6 +137,32 @@ def test_anthropic_skips_unsigned_thinking() -> None:
     )
 
     assert messages[0]["content"] == [{"type": "text", "text": "answer"}]
+
+
+def test_anthropic_usage_counts_cached_input() -> None:
+    from anthropic.types import Message as AnthropicMessage
+    from anthropic.types import Usage as AnthropicUsage
+
+    message = AnthropicMessage(
+        id="msg_1",
+        content=[],
+        model="claude",
+        role="assistant",
+        stop_reason="end_turn",
+        type="message",
+        usage=AnthropicUsage(
+            input_tokens=10,
+            output_tokens=3,
+            cache_creation_input_tokens=20,
+            cache_read_input_tokens=30,
+        ),
+    )
+
+    usage = LLMProvider._usage_from_final_message(message)
+
+    # input_tokens alone excludes both cache spans; the neutral Usage
+    # reports the whole input, like OpenAI's prompt_tokens.
+    assert usage == Usage(prompt_tokens=60, completion_tokens=3)
 
 
 def test_merge_reasoning_details_accumulates_by_index() -> None:

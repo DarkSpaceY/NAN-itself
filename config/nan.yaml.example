@@ -21,7 +21,7 @@ llm:
 
 agent:
   autonomous_interval: 0.0  # >0: self-rotating loop (seconds); <=0: event-driven
-  history_char_limit: 100000
+  prompt_token_limit: 262144 # 256K tokens of measured prompt; above it history clears and a new epoch starts
   shell_timeout: 30.0       # inline wait; then the command becomes a background job
   shell_output_limit: 20000 # shell verb output truncation (head+tail)
   job_log_limit: 8388608    # per-job log cap (bytes); the pty keeps draining past it

@@ -252,9 +252,11 @@ A cancelled turn is parked where it stands (`_persist_paused_turn`); a failed
 turn parks on the root and ends the child that owned it. Whatever
 survives stays resident, so a later `resume` continues it from its phase.
 
-`_open_turn` decides the context epoch: when the rendered history
-exceeds `history_char_limit`, the turn list is cleared and the epoch
-increments, so the next turn is `context_cleared`. `origin` is a wire
+`_open_turn` decides the context epoch: when the previous model call's
+provider-reported prompt tokens exceed `prompt_token_limit`, the turn
+list is cleared and the epoch increments, so the next turn is
+`context_cleared`. The gate reads the previous prompt, so it clears
+after an oversized prompt rather than preventing one. `origin` is a wire
 label (`first` / `normal` / `context_cleared`); behaviour reads
 `epoch`. A persona content change is the one legal system-prompt
 invalidation and rides the turn as `persona` (`_refresh_persona`).

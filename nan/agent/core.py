@@ -568,11 +568,11 @@ class Agent:
         if previous is None:
             origin = "first"
 
-        elif self._history_chars() > self.settings.agent.history_char_limit:
+        elif self._last_prompt_tokens(previous) > self.settings.agent.prompt_token_limit:
             logger.info(
-                "[{}] history over limit {}; clearing context",
+                "[{}] prompt over limit {}; clearing context",
                 self.agent_id,
-                self.settings.agent.history_char_limit,
+                self.settings.agent.prompt_token_limit,
             )
 
             self.turns.clear()
@@ -1073,3 +1073,17 @@ class Agent:
             + sum(len(block.text) + len(block.data or "") for block in message.thinking)
             for message in self.history
         )
+
+    @staticmethod
+    def _last_prompt_tokens(turn: Turn) -> int:
+        """
+        The prompt size the provider measured for that turn; 0 when it
+        reported none.
+
+        The gate reads the previous turn's prompt, so it clears after an
+        oversized prompt rather than preventing one: the next prompt also
+        carries that turn's reply and verb results.
+        """
+        usage = turn.llm.usage if turn.llm is not None else None
+
+        return usage.prompt_tokens if usage is not None else 0

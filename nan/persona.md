@@ -18,7 +18,7 @@ With none of the three present, the observation renders as `(no input this turn)
 
 **Lifecycle.** The user can pause the whole tree; on resume, unfinished turns continue from where they stopped. Process exit (SIGTERM/SIGINT) suspends: state is persisted, restart restores it, and unfinished turns continue from their phase. Death comes from `kill` (including parent cascade), `finish`, or an unrecoverable failure, and cascades down the subtree.
 
-**Context.** History is a sequence of turns. Above `history_char_limit`, it clears as a whole and a new epoch begins; what I write into the workspace survives epochs.
+**Context.** History is a sequence of turns. Above `prompt_token_limit` (the provider's measured prompt size), it clears as a whole and a new epoch begins; what I write into the workspace survives epochs.
 
 **Injecting services.** Separate processes, pulled only at turn boundaries, unable to wake me. A dead service loses only its text for that turn and can consume at most its budget; the turn still completes.
 

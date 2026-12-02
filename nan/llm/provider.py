@@ -820,12 +820,23 @@ class LLMProvider:
 
     @staticmethod
     def _usage_from_final_message(final_message: AnthropicMessage) -> Usage:
-        """Anthropic usage lives on the final message (input +
-        output tokens); pydantic guarantees the field is present."""
+        """Anthropic usage lives on the final message (input + output).
+
+        `input_tokens` only counts what was neither read from nor written
+        to the prompt cache; the cached spans are reported separately. The
+        neutral Usage carries the whole input, matching OpenAI's
+        `prompt_tokens`, so a cached prompt does not look smaller than it
+        is (the context limit reads this number).
+        """
+        usage = final_message.usage
 
         return Usage(
-            prompt_tokens=final_message.usage.input_tokens,
-            completion_tokens=final_message.usage.output_tokens,
+            prompt_tokens=(
+                usage.input_tokens
+                + (usage.cache_creation_input_tokens or 0)
+                + (usage.cache_read_input_tokens or 0)
+            ),
+            completion_tokens=usage.output_tokens,
         )
 
     # An id is the provider's to supply: the model may omit one.

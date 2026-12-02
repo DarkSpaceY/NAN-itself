@@ -21,7 +21,7 @@ agent:
   autonomous_interval: 5.0
   shell_timeout: 10.0
   max_depth: -1
-  history_char_limit: 1234
+  prompt_token_limit: 1234
 
 sandbox:
   required: true
@@ -52,7 +52,7 @@ def test_load_yaml_text() -> None:
     assert cfg.agent.autonomous_interval == 5.0
     assert cfg.agent.shell_timeout == 10.0
     assert cfg.agent.max_depth == -1
-    assert cfg.agent.history_char_limit == 1234
+    assert cfg.agent.prompt_token_limit == 1234
     assert cfg.sandbox.required is True
     assert cfg.injection.port == 9001
     assert cfg.gateway.port == 8000

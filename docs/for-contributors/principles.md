@@ -14,7 +14,7 @@ transport or prompt labels and stay as they are.
 | root / child | agent without / with a parent | `parent is None`; `ROOT_VERBS` / `CHILD_VERBS` |
 | Turn | one observation -> one model call -> verb run | `Turn` |
 | Phase | where a turn stands | `TurnPhase`: observed -> injected -> thought -> acted -> committed |
-| Epoch | one continuous context; cleared when history outgrows the limit | `Turn.epoch`, `origin="context_cleared"` |
+| Epoch | one continuous context; cleared when the measured prompt outgrows `prompt_token_limit` | `Turn.epoch`, `origin="context_cleared"` |
 | Observation | the per-turn user message built from self / delta / injection / inbox | `render._observation_message` |
 | Inbox | messages delivered, not yet observed | `InboxMessage`, `Agent._inbox` |
 | Delta | system-state lines (services, children, pause/resume) | `DeltaEvent`, `note_delta`, `_record_delta` |
@@ -121,9 +121,10 @@ flowchart LR
 ```
 
 Rendered turns freeze on first render; later turns append.
-History grows by appending, and when the char limit trips it
-clears whole and starts a new context epoch. Unchanged prefixes
-stay byte-stable, which is what makes prompt caching work.
+History grows by appending, and when the provider-measured prompt
+passes `prompt_token_limit` it clears whole and starts a new
+context epoch. Unchanged prefixes stay byte-stable, which is what
+makes prompt caching work.
 
 ## Core files vs agent territory
 

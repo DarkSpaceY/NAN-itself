@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from nan_fakes import FakeLLM, SlowFakeLLM, await_until, make_agent
 
+from nan.llm import Usage
 from nan.turn import InboxMessage
 
 pytestmark = pytest.mark.asyncio
@@ -107,29 +108,41 @@ async def test_pause_is_idempotent_and_resume_wakes_waiter(tmp_path: Path, no_si
         await root._task
 
 
-async def test_history_over_limit_clears_at_the_next_epoch(tmp_path: Path, no_sink: None) -> None:
+async def test_prompt_over_limit_clears_at_the_next_epoch(tmp_path: Path, no_sink: None) -> None:
     llm = FakeLLM()
 
     root = make_agent(
         tmp_path=tmp_path,
         llm=llm,
-        agent={"history_char_limit": 200},
+        agent={"prompt_token_limit": 200},
     )
 
-    # turn 1: small, kept
+    # turn 1: the provider measured a small prompt, kept
+    llm.usage = Usage(prompt_tokens=50)
     root.deliver(InboxMessage.from_user("short"))
     await root.run_turn()
 
     assert len(root.history) == 2
 
-    # turn 2: blows the limit, but the epoch is only cut when the
-    # next turn opens
+    # turn 2: a large input no longer matters by itself; only the
+    # provider's prompt measurement does
+    llm.usage = Usage(prompt_tokens=50)
     root.deliver(InboxMessage.from_user("X" * 5000))
     await root.run_turn()
 
     assert len(root.history) == 4
 
-    # turn 3: opens a new epoch; turns before it are dropped
+    # turn 3: the measured prompt blows the limit, but the epoch is only
+    # cut when the next turn opens
+    llm.usage = Usage(prompt_tokens=500)
+    root.deliver(InboxMessage.from_user("more"))
+    turn = await root.run_turn()
+
+    assert turn.origin == "normal"
+    assert len(root.history) == 6
+
+    # turn 4: opens a new epoch; turns before it are dropped
+    llm.usage = Usage(prompt_tokens=50)
     root.deliver(InboxMessage.from_user("after clear"))
     turn = await root.run_turn()
 

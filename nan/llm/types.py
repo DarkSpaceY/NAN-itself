@@ -30,6 +30,14 @@ FinishReason = Literal[
 
 
 class Usage(BaseModel):
+    """
+    Tokens one call consumed, as the provider reported them.
+
+    `prompt_tokens` is the whole input: OpenAI counts cached tokens in
+    it, and the Anthropic adapter adds cache reads and writes to
+    `input_tokens`. The context limit compares against this number.
+    """
+
     prompt_tokens: int = 0
     completion_tokens: int = 0
 

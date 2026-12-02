@@ -13,6 +13,7 @@ import pytest
 from nan_fakes import FakeLLM, await_until, make_agent
 
 from nan.agent.core import Death
+from nan.llm import Usage
 from nan.turn import InboxMessage
 
 pytestmark = pytest.mark.asyncio
@@ -189,10 +190,15 @@ class RecordingHub:
 async def test_turn_origins_and_archive(tmp_path: Path, no_sink: None) -> None:
     hub = RecordingHub()
 
+    llm = FakeLLM()
+
+    # Every prompt the provider reports is over the 1-token limit.
+    llm.usage = Usage(prompt_tokens=2)
+
     agent = make_agent(
         tmp_path=tmp_path,
-        llm=FakeLLM(),
-        agent={"history_char_limit": 1},
+        llm=llm,
+        agent={"prompt_token_limit": 1},
     )
 
     agent.injections = hub
@@ -201,7 +207,8 @@ async def test_turn_origins_and_archive(tmp_path: Path, no_sink: None) -> None:
     t1 = await agent.run_turn()
     assert t1.origin == "first"
 
-    # 2. history over the 1-char limit cleared at the next epoch
+    # 2. the measured prompt is over the 1-token limit, so the epoch is
+    #    cut when the next turn opens
     t2 = await agent.run_turn()
     assert t2.origin == "context_cleared"
 

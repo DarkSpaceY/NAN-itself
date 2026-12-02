@@ -262,10 +262,10 @@ history, and the open turn's observation.
 - **History** -- one message run per committed turn of the current
   context epoch, rendered once and frozen. The open turn is not part of
   history.
-- **Context epoch** -- when rendered history exceeds
-  `agent.history_char_limit`, the turn list is cleared when the next
-  turn opens. That turn gets `epoch + 1` and `origin =
-  "context_cleared"`; only the new epoch's turns feed history.
+- **Context epoch** -- when the previous model call's provider-reported
+  prompt tokens exceed `agent.prompt_token_limit`, the turn list is
+  cleared when the next turn opens. That turn gets `epoch + 1` and
+  `origin = "context_cleared"`; only the new epoch's turns feed history.
 - **Call** -- `messages = [system, *history, *render_turn(turn)]`,
   plus the verb definitions the agent's role allows.
 

@@ -67,7 +67,7 @@ class LLMSettings(BaseModel):
 
 class AgentSettings(BaseModel):
     autonomous_interval: float = 0.0
-    history_char_limit: int = 100_000
+    prompt_token_limit: int = 262_144
     shell_timeout: float = 30.0
     shell_output_limit: int = Field(default=20_000, ge=2)
     job_log_limit: int = Field(default=8_388_608, ge=1_024)

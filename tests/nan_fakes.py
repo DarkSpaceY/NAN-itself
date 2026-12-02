@@ -48,6 +48,9 @@ class FakeLLM:
         self.scripts: dict[str, list[tuple[Any, ...]]] = {}
         self.requests: list[Any] = []
         self.thinking: str | None = None
+        # What the provider reports for every call; tests that gate on
+        # prompt size set prompt_tokens here.
+        self.usage = Usage()
 
     def script(self, marker: str, calls: list[tuple[Any, ...]]) -> None:
         self.scripts[marker] = list(calls)
@@ -84,7 +87,7 @@ class FakeLLM:
 
         yield FakeStreamEvent(
             "done",
-            usage=Usage(),
+            usage=self.usage,
             finish_reason="stop",
             thinking=[ThinkingBlock(text=self.thinking)] if self.thinking else None,
         )
