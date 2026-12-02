@@ -158,7 +158,7 @@ Conventions:
 
 | t | content |
 |---|---|
-| `turn_started` | `{agent_id, turn_index, inbox_count}` -- turn_index = number of turns the agent holds (1-based), unique per agent |
+| `turn_started` | `{agent_id, turn_index, inbox_count}` -- turn_index = number of turns the agent holds when the turn starts (1-based); clearing the context resets it, so it is unique within an epoch, not across the agent's life |
 | `injections_collected` | `{agent_id, services: [{service_id, ok, duration_s, text_len}]}` -- one event per turn, aggregate over services |
 | `turn_done` | `{agent_id, turn_index, usage?, latency_s, retries, calls, history_chars}` -- usage = `{prompt_tokens, completion_tokens}` |
 | `turn_failed` | `{agent_id, error, backoff_s, retry_index}` |
@@ -223,9 +223,9 @@ The stream is sufficient to rebuild the full UI state:
 - agents: from `agent_started` / `agent_exited` / `snapshot_restored`
 - per-agent turn list: from `turn_started` / `turn_done` /
   `turn_failed` / `turn_interrupted`, keyed by
-  `(agent_id, turn_index)`; a `turn_started` with an existing
-  index means the interrupted attempt was rolled back and the
-  same turn continues
+  `(agent_id, turn_index)` within an epoch; a `turn_started` with an
+  existing index means the interrupted attempt was rolled back and the
+  same turn continues, while a cleared context restarts the indices at 1
 - live output: from `output_*` keyed by envelope `id`
 - activity trace: from `verb_*`
 - system health: from `injections_collected`

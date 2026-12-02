@@ -11,6 +11,11 @@ checkout starts by copying it. NAN itself reads this file; the
 provider SDKs may fall back to their own env vars when
 `api_key`/`base_url` are empty.
 
+The six services under `workspace/services/` keep their own `config.yaml`
+next to their code. [Configure services](../guides/services.md) covers
+those files, what each service needs before it can serve, and how to see
+whether it came up.
+
 ## llm
 
 | Key | Default | Meaning |

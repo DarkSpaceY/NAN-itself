@@ -1,7 +1,7 @@
 """
 Plan service: the agent's goal tree as prompt text.
 
-An injection service (see docs/for-service-authors): registers with
+An injection service (see docs/reference/injection-service.md): registers with
 the hub and answers every turn request with the whole tree for a new
 epoch, or only what changed since the previous delivery inside it.
 

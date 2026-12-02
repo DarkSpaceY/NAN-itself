@@ -195,4 +195,4 @@ The core exports `NAN_WORKSPACE`, `NAN_CORE_HOME`,
       code, the code wins
 
 A service may also provide only a panel: register it by heartbeating
-`POST /surfaces` (see `docs/for-service-authors/injection-service.md`).
+`POST /surfaces` (see `docs/reference/injection-service.md`).

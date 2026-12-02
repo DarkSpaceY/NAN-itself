@@ -143,7 +143,7 @@ request.
   answer them with `Access-Control-Allow-Origin: null` and keep
   state on the backend.
 - The panel talks to its own backend directly (see
-  `docs/for-contributors/frontend-protocol.md`). The one thing the
+  `docs/reference/frontend-protocol.md`). The one thing the
   desktop sends it is the theme, as
   `{type: "nan:theme", theme: "light" | "dark"}` on load and on
   every switch. Panels with a dark palette listen for it; the rest

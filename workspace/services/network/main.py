@@ -1,7 +1,7 @@
 """
 Network service: the agent feeling its long-range nerves.
 
-An injection service (see docs/for-service-authors): registers
+An injection service (see docs/reference/injection-service.md): registers
 with the hub, samples the link on a cadence, and answers every
 turn request with a full snapshot for a new epoch or only the
 changed fields for the rest of it.

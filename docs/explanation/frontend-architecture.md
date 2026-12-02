@@ -1,6 +1,6 @@
 # Frontend architecture
 
-[frontend-protocol.md](frontend-protocol.md) is the contract: what
+[frontend-protocol.md](../reference/frontend-protocol.md) is the contract: what
 arrives on the socket and what the desktop may send back. This
 document is the other half -- how the renderer consuming that
 stream is laid out, which module owns which state, and which

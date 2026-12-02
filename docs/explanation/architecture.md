@@ -193,10 +193,11 @@ flowchart LR
 | 1 | `death` or `suspend` | `stop` |
 | 2 | `paused` | `wait` |
 | 3 | `open_turn` | `resume` |
-| 4 | `interval > 0` and `paced` | `run` |
-| 5 | `interval > 0` and not `paced` | `pace` |
-| 6 | `interval == 0` and (`input_ready` or `owed_step`) | `run` |
-| 7 | otherwise | `wait` |
+| 4 | `interval > 0` and (`input_ready` or `owed_step`) | `run` |
+| 5 | `interval > 0` and `paced` | `run` |
+| 6 | `interval > 0` and not `paced` | `pace` |
+| 7 | `interval == 0` and (`input_ready` or `owed_step`) | `run` |
+| 8 | otherwise | `wait` |
 
 Behaviour that follows from the table alone:
 

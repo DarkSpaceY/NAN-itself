@@ -33,44 +33,16 @@ Without a checkout, the same script clones into `~/nan`:
 curl -fsSL https://raw.githubusercontent.com/DarkSpaceY/NAN-itself/main/scripts/install.sh | sh
 ```
 
-Then edit `config/nan.yaml` and set the provider, model and API key, and
-run:
-
-```bash
-uv run nan
-```
-
-If you prefer to see every step, the manual path is:
-
-```bash
-uv sync
-cp config/nan.yaml.example config/nan.yaml
-npm --prefix electron install
-npm --prefix electron run build
-uv run nan
-```
+Then set the provider, model and API key in `config/nan.yaml` and run
+`uv run nan`. [Get started](docs/start.md) holds the expanded version:
+prerequisites, the manual path, and what starts at boot.
 
 ### First run downloads
 
-The first start is network-heavy. Expect:
-
-- MCP servers fetched by `npx --yes` / `uvx` on first use, and the local
-  search helper installing its own dependency.
-- Playwright downloading its browser into the MCP service's cache
-  directory.
-- SEGV, which `workspace/autostart.sh` starts by default, needs Ollama on
-  `127.0.0.1:11434` with two small models:
-
-  ```bash
-  ollama pull qwen3.5:4b-mlx      # the shipped config uses the MLX build
-  ollama pull embeddinggemma:300m
-  ```
-
-  The reranker (`BAAI/bge-reranker-base`) runs in-process and its weights
-  are fetched from Hugging Face on first use. If the shipped model names
-  are not available on your platform, point the `model` fields in
-  `workspace/services/segv/config.yaml` at models you have. Without these
-  models SEGV cannot serve memory.
+The first start is network-heavy: MCP servers are fetched by `npx`/`uvx`,
+Playwright downloads its browser, and the shipped SEGV service needs
+local Ollama models. What each service needs before it can serve is in
+[Configure services](docs/guides/services.md).
 
 ## Development loop
 
@@ -113,19 +85,14 @@ uv run pre-commit install
 
 ## Where things live
 
-| Path | What |
-|---|---|
-| `nan/` | core runtime: agents, turns, execution, gateway, persistence |
-| `lib/nan-service-kit/` | shared config, hub link and HTTP helpers for services |
-| `workspace/services/` | services the agent uses (system, network, mcp, segv) |
-| `builtin/` | user-owned skills, services and autostart scripts |
-| `electron/` | Electron shell and React renderer |
-| `docs/` | user, contributor and service-author docs |
-| `tests/` | core test suite |
-
-Start with [architecture](docs/for-contributors/architecture.md),
-[principles](docs/for-contributors/principles.md) and
-[developing](docs/for-contributors/develop.md). If you change behavior,
+The repository layout is in the [README](README.md#repository-layout);
+`docs/` is split by purpose: `start.md` (shared first run), `guides/`
+(task recipes), `reference/` (contracts and configuration keys),
+`explanation/` (why the runtime is shaped this way) and `development/`
+(the dev loop). Start with
+[architecture](docs/explanation/architecture.md),
+[principles](docs/explanation/principles.md) and
+[developing](docs/development/develop.md). If you change behavior,
 update the matching doc in the same PR.
 
 ## Picking up work
@@ -158,8 +125,8 @@ These are real, and some are good first issues:
   the workspace yet.
 - **First-run downloads are heavy**: MCP servers, Playwright, models.
 - **No packaged app.** The desktop window runs from the checkout.
-- **SEGV needs Ollama models** (above). macOS and Linux are supported;
-  Windows runs inside WSL2.
+- **SEGV needs Ollama models** ([Configure services](docs/guides/services.md)).
+  macOS and Linux are supported; Windows runs inside WSL2.
 
 If you get stuck, open an issue with the command you ran, what you
 expected, and the relevant log output.

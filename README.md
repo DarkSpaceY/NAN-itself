@@ -30,47 +30,29 @@ Capabilities are files, and NAN uses capabilities through the shell.
 
 ## Looking for collaborators
 
-NAN is early and developed in the open. The project is looking for people
-to build it with, especially:
-
-- **Core runtime** — turn loop, agent lifecycle, sandbox and recovery (`nan/`).
-- **Desktop** — the Electron shell and the React renderer (`electron/`).
-- **Services** — injection services, SEGV and MCP integration
-  (`workspace/services/`, `lib/nan-service-kit/`).
-- **Docs and cross-platform testing** — Linux/WSL2 setup reports, and docs
-  that no longer match the code, are both real tasks.
-
-[CONTRIBUTING.md](CONTRIBUTING.md) covers setup, the development loop and
-the known rough edges. If you want to help, open an issue introducing
-yourself and what you would like to work on; early contributors get to
-shape the design.
+NAN is early and developed in the open. The core runtime (`nan/`), the
+desktop shell (`electron/`), the services (`workspace/services/`,
+`lib/nan-service-kit/`), and docs or cross-platform reports are all
+useful places to help. [CONTRIBUTING.md](CONTRIBUTING.md) covers the
+development loop and the known rough edges; open an issue introducing
+yourself and what you would like to work on.
 
 ## Quick start
 
-> **Windows users**: install [WSL2](https://learn.microsoft.com/en-us/windows/wsl/install)
-> and run NAN inside it. NAN targets macOS and Linux: it executes
-> the agent's shell commands inside an OS-level sandbox (sandbox-exec
-> on macOS, bubblewrap on Linux), and the rest of the runtime (bash
-> boot scripts, POSIX paths, the shell-first tooling) builds on that
-> same Unix foundation. WSL2 supplies that isolation on Windows;
-> inside it everything works as on Linux.
+> **Windows users**: run NAN inside [WSL2](https://learn.microsoft.com/en-us/windows/wsl/install).
+> The full prerequisite list is in [Get started](docs/start.md#prerequisites).
 
-    uv sync
+    sh scripts/install.sh
 
-Copy the config template -- the resulting `config/nan.yaml` is
-git-ignored because it holds your key -- then fill in the active model
-(any OpenAI-compatible or Anthropic endpoint works):
-
-    cp config/nan.yaml.example config/nan.yaml
+The script installs `uv` when it is missing, syncs the Python
+dependencies, builds the desktop renderer, and creates `config/nan.yaml`
+from the template (git-ignored: it holds your key). Fill in the active
+model -- any OpenAI-compatible or Anthropic endpoint works:
 
     llm:
       provider: openai
       api_key: ""
       model: ""
-
-Build the desktop UI (from the repo root):
-
-    cd electron && npm install && npm run build && cd ..
 
 Run:
 
@@ -100,18 +82,18 @@ and hold conversations across turns. Closing the window stops the core.
 
 ## Documentation
 
-| Document | Contents |
-|---|---|
-| [Get started](docs/for-users/get-started.md) | Install, configure, run |
-| [Configuration](docs/for-users/configuration.md) | Every key in `config/nan.yaml` |
-| [Security model](SECURITY.md) | Trust model, entry guard, sandbox |
-| [Injection services](docs/for-service-authors/injection-service.md) | Write a prompt-contributor service |
-| [Architecture](docs/for-contributors/architecture.md) | How the core is built |
-| [Principles](docs/for-contributors/principles.md) | The design rules |
-| [Frontend protocol](docs/for-contributors/frontend-protocol.md) | The event stream contract |
-| [Backend protocol](docs/for-contributors/protocol.md) | HTTP/WS contracts for services and snapshots |
-| [Developing](docs/for-contributors/develop.md) | Test, lint, type-check |
-| [Contributing](CONTRIBUTING.md) | Set up, pick a task, open a PR |
+- **Using NAN**: [Get started](docs/start.md) ·
+  [Configure services](docs/guides/services.md) ·
+  [Configuration reference](docs/reference/config.md) ·
+  [Security](SECURITY.md)
+- **Building on it**: [Architecture](docs/explanation/architecture.md) ·
+  [Principles](docs/explanation/principles.md) ·
+  [Backend protocol](docs/reference/protocol.md) ·
+  [Frontend protocol](docs/reference/frontend-protocol.md) ·
+  [Frontend architecture](docs/explanation/frontend-architecture.md) ·
+  [Injection services](docs/reference/injection-service.md)
+- **Working on NAN**: [Developing](docs/development/develop.md) ·
+  [Contributing](CONTRIBUTING.md)
 
 ## Repository layout
 

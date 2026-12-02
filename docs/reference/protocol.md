@@ -46,9 +46,10 @@ it carries the same envelope:
 - `content` -- the payload
 
 The stream is lossy. A consumer drops events at or below its last
-applied `seq` and treats a gap as a reason to reconnect. The history
-ring holds the last 4000 events; streamed deltas are coalesced there,
-so the ring holds one entry per stream.
+applied `seq`; the renderer does not detect a gap, so a missed event is
+only recovered by reconnecting. On connect the gateway sends `hello`, the
+surface table, then replays the history ring (last 4000 events, one entry
+per coalesced stream).
 
 The gateway builds `hello` and `surface_*` itself. `surface_*` events
 carry no `seq` and no `id`; `hello` carries `seq` because it also
@@ -108,7 +109,7 @@ Services register with the injection hub. Registration is plain HTTP
 on the hub's own port (`injection.port`, default `8901`).
 
 ```
-POST /register     {service_id, endpoint, mode?, timeout?}
+POST /register     {service_id, endpoint, mode?, timeout?, managed?}
 POST /heartbeat    {service_id}
 POST /unregister   {service_id}
 GET  /services
@@ -125,6 +126,7 @@ is `403`.
 | `endpoint` | required, absolute `http(s)` loopback URL |
 | `mode` | optional, `inject` (default) or `archive` |
 | `timeout` | optional, number in `0.1`–`600` (seconds), `inject` only; read budget for one delivery, default `injection.timeout` |
+| `managed` | optional, `true` opts into shutdown by heartbeat; omitted means the hub treats the service as unmanaged |
 
 | Outcome | Body |
 |---------|------|
@@ -136,12 +138,13 @@ is `403`.
 | `timeout` on an archive service | `{"status": "rejected", "reason": "timeout applies to inject services"}` |
 
 Re-registering an existing id replaces its endpoint, mode, timeout,
-and freshness in one step; omitting `timeout` returns the entry to the
-global default.
+managed flag and freshness in one step; omitting `timeout` returns the
+entry to the global default.
 
-`POST /heartbeat` refreshes the entry and returns `{"status": "ok"}`,
-or `{"status": "unknown"}` when the id is not registered (it does not
-implicitly register). `POST /unregister` removes the entry, is
+`POST /heartbeat` refreshes the entry and returns `{"status": "ok"}` --
+or `{"status": "ok", "shutdown": true}` while the core is closing and the
+service registered `managed` -- and `{"status": "unknown"}` when the id is
+not registered (it does not implicitly register). `POST /unregister` removes the entry, is
 idempotent, and always returns `{"status": "ok"}`.
 
 `GET /services` returns every entry currently held:
@@ -172,7 +175,7 @@ The fresh shape has `agent_id`, `parent_id`, `depth`, `epoch`,
 The complete shape adds `phase`, `reply`, `thinking`, `calls`,
 `results`, `llm`, `death`, `rendered`, `ended_at`. Field meanings and
 examples live in
-[injection-service.md](../for-service-authors/injection-service.md#the-turn-json).
+[injection-service.md](injection-service.md#the-turn-json).
 
 Rules:
 

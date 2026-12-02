@@ -260,6 +260,8 @@ segv help
 | `embeddinggemma:300m` | raw / event two vector routes | Ollama embeddings, 2k ctx, 768 dims | 673 MB |
 | `BAAI/bge-reranker-base` | CE rerank | in-process torch fp16, 100 candidates | 587 MB (process footprint) |
 
+The `-mlx` suffix marks an Apple-Silicon build of the cue model. On Linux or Intel Macs pull the official `qwen3.5:4b` instead and point `fact.slm.model` at it; `embeddinggemma:300m` and the reranker are platform-neutral.
+
 The three models resident together take about **5.4 GB** (macOS unified memory, not dedicated VRAM). Ollama unloads models after about 5 minutes idle, so steady state usually leaves only the reranker (about 0.6 GB), and models load on demand at the next ingest or rerank. The reranker is warmed up in the background after service start, so the first retrieval usually does not wait for model loading.
 
 ## Known Boundaries

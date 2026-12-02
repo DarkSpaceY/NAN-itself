@@ -1,7 +1,7 @@
 """
 System service: the agent feeling its own body.
 
-An injection service (see docs/for-service-authors): registers
+An injection service (see docs/reference/injection-service.md): registers
 with the hub, samples the host on a cadence, and answers every
 turn request with a full snapshot for a new epoch or only the
 changed fields for the rest of it.

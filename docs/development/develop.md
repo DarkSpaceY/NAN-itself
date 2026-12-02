@@ -10,7 +10,7 @@
 
     uv run pytest tests/ -q
 
-The suite (289 tests) is organized one directory per core feature:
+The suite (299 tests) is organized one directory per core feature:
 
     tests/agent/        the loop (control fold, pause/resume, epochs,
                         persona, pacing, failed-turn terminal), the spawn
@@ -33,9 +33,9 @@ Shared fakes (scripted LLM, slow LLM) live in `tests/nan_fakes.py`;
 
 ## Service tests
 
-Services under `workspace/services/` and `builtin/services/` are
-independent uv projects, each with its own `tests/`. Run a suite
-from its directory:
+Services under `workspace/services/` are independent uv projects, each
+with its own `tests/`; `builtin/services/` is the user-owned counterpart,
+empty by default. Run a suite from its directory:
 
     cd workspace/services/<name> && uv run --frozen pytest
 
@@ -64,4 +64,4 @@ Line length 100; isort-style import order enforced by ruff.
   the actual mechanism.
 - New configuration keys go into `config/nan.yaml.example` with a
   comment, the matching pydantic model in `nan/config/`, and the
-  configuration reference in `docs/for-users/configuration.md`.
+  configuration reference in `docs/reference/config.md`.
