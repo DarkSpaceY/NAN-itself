@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["fastmcp<3"]
+# dependencies = ["fastmcp<3", "httpx[socks]"]
 # ///
 """
 Web search MCP server, backed by the PyPI `searxng-cli` package
