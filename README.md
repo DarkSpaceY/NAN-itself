@@ -40,7 +40,9 @@ yourself and what you would like to work on.
 ## Quick start
 
 > **Windows users**: run NAN inside [WSL2](https://learn.microsoft.com/en-us/windows/wsl/install).
-> The full prerequisite list is in [Get started](docs/start.md#prerequisites).
+
+Prerequisites, the manual install path and what starts at boot are in
+[Get started](docs/start.md).
 
     sh scripts/install.sh
 
@@ -53,6 +55,11 @@ model -- any OpenAI-compatible or Anthropic endpoint works:
       provider: openai
       api_key: ""
       model: ""
+
+Before the first start, give the services what they need: `attach` has no
+API key yet and `segv` needs local Ollama models, so calls to them fail
+until set up. [Configure services](docs/guides/services.md) covers all
+six.
 
 Run:
 
